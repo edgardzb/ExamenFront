@@ -28,10 +28,35 @@ try {
             $params[':disponible'] = (int)$disponible;
         }
 
-        $sql .= " ORDER BY id DESC";
+        // Reto A: ordenamiento dinámico (lista blanca, nunca se concatena la entrada del usuario)
+        $ordenes = [
+            'recientes'  => 'id DESC',
+            'anio_desc'  => 'anio_publicacion DESC, titulo ASC',
+            'titulo_asc' => 'titulo ASC',
+        ];
+        $orden = $_GET['orden'] ?? 'recientes';
+        $sql .= " ORDER BY " . ($ordenes[$orden] ?? $ordenes['recientes']);
         $stmt = $pdo->prepare($sql);
         $stmt->execute($params);
         $libros = $stmt->fetchAll();
+
+        // Reto C: exportación CSV de los libros filtrados
+        if (($_GET['formato'] ?? '') === 'csv') {
+            header('Content-Type: text/csv; charset=utf-8');
+            header('Content-Disposition: attachment; filename="catalogo_libros_' . date('Y-m-d') . '.csv"');
+            $salida = fopen('php://output', 'w');
+            fwrite($salida, "\xEF\xBB\xBF"); // BOM para que Excel lea bien los acentos
+            fputcsv($salida, ['ID', 'Título', 'Autor', 'Categoría', 'Año', 'ISBN', 'Editorial', 'Páginas', 'Sinopsis', 'Estado', 'Fecha de registro'], ',', '"', '');
+            foreach ($libros as $l) {
+                fputcsv($salida, [
+                    $l['id'], $l['titulo'], $l['autor'], $l['categoria'], $l['anio_publicacion'],
+                    $l['isbn'], $l['editorial'], $l['paginas'], $l['sinopsis'],
+                    $l['disponible'] ? 'Disponible' : 'Prestado', $l['fecha_registro'],
+                ], ',', '"', '');
+            }
+            fclose($salida);
+            exit;
+        }
 
         // Obtener categorías únicas para llenar el selector
         $cats = $pdo->query("SELECT DISTINCT categoria FROM libros ORDER BY categoria ASC")
@@ -58,6 +83,16 @@ try {
             }
         }
 
+        // Reto B: control de ISBN duplicado
+        $isbn = trim($input['isbn']);
+        $dup = $pdo->prepare("SELECT COUNT(*) FROM libros WHERE isbn = :isbn");
+        $dup->execute([':isbn' => $isbn]);
+        if ((int)$dup->fetchColumn() > 0) {
+            http_response_code(409);
+            echo json_encode(['ok' => false, 'error' => "Ya existe un libro registrado con el ISBN $isbn."]);
+            exit;
+        }
+
         $stmt = $pdo->prepare(
             "INSERT INTO libros (titulo, autor, categoria, anio_publicacion, isbn, editorial, paginas, sinopsis, disponible)
              VALUES (:titulo, :autor, :categoria, :anio, :isbn, :editorial, :paginas, :sinopsis, 1)"
@@ -67,7 +102,7 @@ try {
             ':autor'     => trim($input['autor']),
             ':categoria' => trim($input['categoria']),
             ':anio'      => (int)$input['anio_publicacion'],
-            ':isbn'      => trim($input['isbn']),
+            ':isbn'      => $isbn,
             ':editorial' => trim($input['editorial']),
             ':paginas'   => max(1, (int)($input['paginas'] ?? 100)),
             ':sinopsis'  => trim($input['sinopsis']),

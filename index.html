@@ -38,10 +38,19 @@
           <option value="0">Prestados</option>
         </select>
       </div>
+      <div class="filter-group">
+        <label for="ordenamiento">Ordenar por</label>
+        <select id="ordenamiento">
+          <option value="recientes">Más recientes</option>
+          <option value="anio_desc">Año (descendente)</option>
+          <option value="titulo_asc">Título (A–Z)</option>
+        </select>
+      </div>
     </section>
 
     <div class="status-bar">
       <span id="contadorResultados">Cargando catálogo...</span>
+      <button id="btnExportarCsv" class="btn btn-secondary btn-sm">Exportar CSV</button>
     </div>
 
     <section id="catalogoGrid" class="books-grid" aria-live="polite"></section>

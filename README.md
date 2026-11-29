@@ -14,7 +14,8 @@ Aplicación web full-stack para consultar, filtrar, registrar, cambiar la dispon
 ## Estructura del proyecto
 
 ```
-catalogo_libros/
+./  (raíz del proyecto)
+├── README.md           # Esta documentación
 ├── index.html          # Interfaz: barra superior, filtros, grid y modales
 ├── css/
 │   └── styles.css      # Estilos responsivos
@@ -53,7 +54,7 @@ $pass = ''; // 'root' en MAMP
 
 ### 3. Levantar el servidor
 
-**Opción A: XAMPP / MAMP / Laragon.** Copie la carpeta a `htdocs/` y abra:
+**Opción A: XAMPP / MAMP / Laragon.** Copie el contenido del proyecto a `htdocs/catalogo_libros/` y abra:
 
 ```
 http://localhost/catalogo_libros/
@@ -100,6 +101,8 @@ GET api/libros.php?q=martin&categoria=Algoritmos&disponible=1
 | `q` | Busca en título, autor o ISBN (coincidencia parcial) |
 | `categoria` | Categoría exacta (`Todas` o vacío no filtra) |
 | `disponible` | `1` disponibles, `0` prestados, vacío todos |
+| `orden` | `recientes` (por defecto), `anio_desc` o `titulo_asc` (Reto A) |
+| `formato` | `csv` descarga el resultado como archivo CSV (Reto C) |
 
 Respuesta:
 
@@ -135,6 +138,7 @@ Content-Type: application/json
 - Campos obligatorios: todos excepto `paginas` (por defecto 100).
 - Éxito: **201** `{"ok": true, "id": "9", "mensaje": "Libro registrado."}`
 - Campo vacío: **400** `{"ok": false, "error": "El campo 'titulo' es obligatorio."}`
+- ISBN repetido: **409** `{"ok": false, "error": "Ya existe un libro registrado con el ISBN 978-0132350884."}` (Reto B)
 
 ### PUT: cambiar disponibilidad
 
@@ -163,17 +167,37 @@ Respuesta: `{"ok": true, "mensaje": "Libro eliminado."}`
 | 201 | Libro creado |
 | 400 | Datos faltantes o ID inválido |
 | 405 | Método HTTP no permitido |
+| 409 | ISBN ya registrado |
 | 500 | Error de conexión o de base de datos |
 
 ## Funcionalidades del frontend (`js/app.js`)
 
 - **Carga inicial por AJAX:** muestra todos los libros y llena el selector de categorías con lo que devuelve la API.
 - **Búsqueda en tiempo real con debounce:** espera 300 ms después de la última tecla antes de consultar.
-- **Filtros combinados:** búsqueda, categoría y estado se aplican juntos.
+- **Filtros combinados:** búsqueda, categoría, estado y orden se aplican juntos.
+- **Exportar CSV:** descarga los libros que se están mostrando, con los filtros y el orden actuales.
 - **Registro:** modal con formulario que envía JSON por POST y refresca el catálogo.
 - **Sinopsis:** modal de detalle que usa los datos ya cargados (sin nueva petición).
 - **Cambio de estado y borrado:** botones en cada tarjeta, con confirmación antes de eliminar.
 - **Delegación de eventos:** `$(document).on(...)` para los botones creados dinámicamente.
+
+## Retos de extensión
+
+### Reto A: ordenamiento dinámico
+
+- **Interfaz:** selector "Ordenar por" en la barra de filtros (Más recientes, Año descendente, Título A–Z).
+- **API:** el parámetro `orden` se busca en una lista blanca de cláusulas `ORDER BY`. Un valor desconocido usa el orden por defecto, así que nunca se concatena texto del usuario en el SQL.
+
+### Reto B: control de duplicados
+
+- Antes de insertar, `POST` consulta si el ISBN ya existe con una sentencia preparada.
+- Si existe, responde **HTTP 409** con un mensaje amigable, que el formulario muestra en un `alert`.
+
+### Reto C: exportación CSV
+
+- **Interfaz:** botón "Exportar CSV" junto al contador de resultados.
+- **API:** `GET api/libros.php?formato=csv` reutiliza los mismos filtros y orden del listado y devuelve un archivo `catalogo_libros_AAAA-MM-DD.csv`.
+- El archivo empieza con BOM UTF-8 para que Excel muestre bien los acentos, y el estado se escribe como "Disponible" o "Prestado".
 
 ## Seguridad
 
@@ -193,3 +217,6 @@ Respuesta: `{"ok": true, "mensaje": "Libro eliminado."}`
 - [x] Alta de registros: valida campos vacíos, guarda en MySQL y aparece al instante.
 - [x] Actualización: el botón cambia entre Disponible y Prestado en la base de datos.
 - [ ] Diseño responsivo: revisar manualmente en 375 px (móvil) y 1200 px (escritorio).
+- [x] Reto A: ordenamiento por año descendente y título A–Z.
+- [x] Reto B: ISBN duplicado rechazado con HTTP 409.
+- [x] Reto C: exportación CSV de los libros filtrados.

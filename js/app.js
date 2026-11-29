@@ -7,12 +7,17 @@ $(document).ready(function () {
     return $('<div>').text(texto ?? '').html();
   }
 
-  function cargarLibros() {
-    const params = {
+  function obtenerFiltros() {
+    return {
       q: $('#busqueda').val().trim(),
       categoria: $('#filtroCategoria').val(),
-      disponible: $('#filtroDisponible').val()
+      disponible: $('#filtroDisponible').val(),
+      orden: $('#ordenamiento').val()
     };
+  }
+
+  function cargarLibros() {
+    const params = obtenerFiltros();
 
     $.ajax({
       url: API_URL,
@@ -85,7 +90,13 @@ $(document).ready(function () {
     clearTimeout(timerBusqueda);
     timerBusqueda = setTimeout(cargarLibros, 300);
   });
-  $('#filtroCategoria, #filtroDisponible').on('change', cargarLibros);
+  $('#filtroCategoria, #filtroDisponible, #ordenamiento').on('change', cargarLibros);
+
+  // Reto C: exportar a CSV los libros con los filtros actuales
+  $('#btnExportarCsv').on('click', function () {
+    const params = $.param({ ...obtenerFiltros(), formato: 'csv' });
+    window.location.href = `${API_URL}?${params}`;
+  });
 
   // Modales
   $('#btnAbrirModal').on('click', () => $('#modalLibro').removeClass('hidden'));
