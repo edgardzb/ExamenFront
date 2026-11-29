@@ -50,7 +50,10 @@
 
     <div class="status-bar">
       <span id="contadorResultados">Cargando catálogo...</span>
-      <button id="btnExportarCsv" class="btn btn-secondary btn-sm">Exportar CSV</button>
+      <div class="status-actions">
+        <button id="btnRestablecer" class="btn btn-secondary btn-sm hidden">Restablecer datos</button>
+        <button id="btnExportarCsv" class="btn btn-secondary btn-sm">Exportar CSV</button>
+      </div>
     </div>
 
     <section id="catalogoGrid" class="books-grid" aria-live="polite"></section>
@@ -96,6 +99,7 @@
     </div>
   </div>
 
+  <script src="js/almacen-json.js"></script>
   <script src="js/app.js"></script>
 </body>
 </html>

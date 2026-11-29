@@ -2,6 +2,8 @@ $(document).ready(function () {
   const API_URL = 'api/libros.php';
   let librosCache = [];
   let timerBusqueda = null;
+  // false: API PHP + MySQL. true: sin PHP (GitHub Pages), usa data/libros.json (js/almacen-json.js)
+  let modoJson = false;
 
   function escaparHtml(texto) {
     return $('<div>').text(texto ?? '').html();
@@ -16,23 +18,48 @@ $(document).ready(function () {
     };
   }
 
+  function mostrarResultado(res) {
+    if (!res.ok) return;
+    librosCache = res.data;
+    poblarCategorias(res.categorias);
+    renderizarCatalogo(res.data);
+    const origen = modoJson ? ' · modo JSON (cambios guardados en este navegador)' : '';
+    $('#contadorResultados').text(`Mostrando ${res.total} libro(s)${origen}`);
+  }
+
+  // Sin PHP en el servidor: se cambia a data/libros.json
+  function activarModoJson() {
+    modoJson = true;
+    $('#btnRestablecer').removeClass('hidden');
+    AlmacenJson.inicializar()
+      .then(cargarLibros)
+      .fail(function () {
+        $('#contadorResultados').text('Error al consultar el catálogo.');
+      });
+  }
+
   function cargarLibros() {
     const params = obtenerFiltros();
+
+    if (modoJson) {
+      mostrarResultado(AlmacenJson.consultar(params));
+      return;
+    }
 
     $.ajax({
       url: API_URL,
       method: 'GET',
       data: params,
       dataType: 'json',
-      success: function (res) {
-        if (!res.ok) return;
-        librosCache = res.data;
-        poblarCategorias(res.categorias);
-        renderizarCatalogo(res.data);
-        $('#contadorResultados').text(`Mostrando ${res.total} libro(s)`);
-      },
-      error: function () {
-        $('#contadorResultados').text('Error al consultar el catálogo.');
+      success: mostrarResultado,
+      error: function (xhr) {
+        // Si la API respondió JSON, PHP funciona y el error es real (por ejemplo, MySQL apagado).
+        // Si no (GitHub Pages devuelve el código PHP o un 404/405), no hay PHP: usar el JSON.
+        if (xhr.responseJSON) {
+          $('#contadorResultados').text('Error al consultar el catálogo.');
+        } else {
+          activarModoJson();
+        }
       }
     });
   }
@@ -94,8 +121,18 @@ $(document).ready(function () {
 
   // Reto C: exportar a CSV los libros con los filtros actuales
   $('#btnExportarCsv').on('click', function () {
+    if (modoJson) {
+      AlmacenJson.exportarCsv(obtenerFiltros());
+      return;
+    }
     const params = $.param({ ...obtenerFiltros(), formato: 'csv' });
     window.location.href = `${API_URL}?${params}`;
+  });
+
+  // Modo JSON: volver a los datos originales de data/libros.json
+  $('#btnRestablecer').on('click', function () {
+    if (!confirm('¿Restablecer el catálogo a los datos originales? Se perderán los cambios hechos en este navegador.')) return;
+    AlmacenJson.restablecer().then(cargarLibros);
   });
 
   // Modales
@@ -109,6 +146,18 @@ $(document).ready(function () {
     e.preventDefault();
     const datos = {};
     $(this).serializeArray().forEach(item => { datos[item.name] = item.value; });
+
+    if (modoJson) {
+      const res = AlmacenJson.crear(datos);
+      if (!res.ok) {
+        alert(res.error);
+        return;
+      }
+      $('#formLibro')[0].reset();
+      $('#modalLibro').addClass('hidden');
+      cargarLibros();
+      return;
+    }
 
     $.ajax({
       url: API_URL,
@@ -142,6 +191,11 @@ $(document).ready(function () {
   // Cambiar disponibilidad
   $(document).on('click', '.btn-toggle', function () {
     const id = $(this).data('id');
+    if (modoJson) {
+      AlmacenJson.alternarDisponible(id);
+      cargarLibros();
+      return;
+    }
     $.ajax({
       url: API_URL,
       method: 'PUT',
@@ -155,6 +209,11 @@ $(document).ready(function () {
   $(document).on('click', '.btn-eliminar', function () {
     const id = $(this).data('id');
     if (!confirm('¿Desea eliminar este libro del catálogo?')) return;
+    if (modoJson) {
+      AlmacenJson.eliminar(id);
+      cargarLibros();
+      return;
+    }
     $.ajax({
       url: `${API_URL}?id=${id}`,
       method: 'DELETE',

@@ -20,13 +20,17 @@ Aplicación web full-stack para consultar, filtrar, registrar, cambiar la dispon
 ├── css/
 │   └── styles.css      # Estilos responsivos
 ├── js/
-│   └── app.js          # Lógica del cliente con jQuery y AJAX
+│   ├── app.js          # Lógica del cliente con jQuery y AJAX
+│   └── almacen-json.js # Modo JSON para hosting sin PHP (GitHub Pages)
+├── data/
+│   └── libros.json     # Datos iniciales generados desde sql/schema.sql
 ├── config/
 │   └── conexion.php    # Conexión PDO a MySQL
 ├── api/
 │   └── libros.php      # API REST (GET, POST, PUT, DELETE)
 └── sql/
-    └── schema.sql      # Base de datos, tabla y 8 registros iniciales
+    ├── schema.sql        # Base de datos, tabla y 8 registros iniciales
+    └── exportar_json.php # Genera data/libros.json desde schema.sql
 ```
 
 ## Instalación y ejecución
@@ -67,6 +71,29 @@ php -S localhost:8000
 ```
 
 Luego abra `http://localhost:8000/`.
+
+## Publicación en GitHub Pages (modo JSON)
+
+GitHub Pages solo sirve archivos estáticos: no ejecuta PHP ni tiene MySQL. Por eso la app tiene dos modos y elige uno sola al cargar:
+
+| Dónde se abre | Modo | Origen de los datos | Dónde se guardan los cambios |
+|---------------|------|---------------------|------------------------------|
+| XAMPP o `php -S` | API PHP | MySQL (`biblioteca_db`) | MySQL |
+| GitHub Pages | JSON | `data/libros.json` | `localStorage` del navegador |
+
+- **Cómo decide:** `app.js` intenta primero la API. Si la respuesta no es JSON (GitHub Pages devuelve el código PHP como texto), cambia al modo JSON. Si la API sí responde JSON con un error, por ejemplo con MySQL apagado, muestra el error y no cambia de modo.
+- **Funciones:** en modo JSON todo funciona igual: filtros, orden (Reto A), ISBN duplicado (Reto B), CSV (Reto C), alta, préstamo y borrado. La lógica está en `js/almacen-json.js` y devuelve las mismas respuestas que `api/libros.php`.
+- **Límites:** un sitio estático no puede escribir archivos, así que los cambios quedan solo en el navegador de cada persona. El contador muestra "modo JSON" y aparece el botón **Restablecer datos** para volver a los 8 libros originales.
+
+### Relación entre `data/libros.json` y `schema.sql`
+
+`data/libros.json` no se edita a mano: se genera desde `sql/schema.sql`. Si cambia el SQL, vuelva a generarlo:
+
+```bash
+php sql/exportar_json.php
+```
+
+El script carga `schema.sql` en una base temporal (`biblioteca_json_tmp`), exporta la tabla `libros` a JSON y borra la base temporal. No modifica `biblioteca_db`.
 
 ## Base de datos
 
